@@ -327,9 +327,10 @@ export interface QuorfloatHarness {
    * Read what may be chosen for one session, and what is chosen now.
    *
    * Two upstream sources behind one call, because a picker needs both halves at the
-   * same moment: the model catalog (`sessionController.modelCatalog`, process-wide) and the
-   * permission presets (`permissionPresets.catalog` / `current`, per session). A picker
-   * that fetched them separately could render a list beside a stale value.
+   * same moment: the model catalog (process-wide: `sessionController.modelCatalog` on
+   * 0.2.2, `modelController.catalog` on 0.3.0) and the permission presets
+   * (`permissionPresets.catalog` / `current`, per session). A picker that fetched
+   * them separately could render a list beside a stale value.
    *
    * @param sessionId - durable session identity, or `undefined` before one is attached —
    *   the catalogs are still readable then, which is what lets the picker be ready.
@@ -460,10 +461,19 @@ export interface SessionStatsView {
   readonly contextLimit?: number
 }
 
+/** Structural view of the 0.3.0 `modelController`: host owner of the model catalog. */
+interface ModelControllerLike {
+  /** Provider-grouped models, the deployment default, and per-provider failures. */
+  catalog(): Promise<unknown>
+}
+
 /** Structural view of the one upstream service this plugin depends on. */
 interface SessionControllerLike {
   inspect(sessionId: string, signal: AbortSignal): Promise<{ events?: readonly Record<string, unknown>[] }>
-  /** The process-wide model catalog; `undefined` on a build without one. */
+  /**
+   * The process-wide model catalog on 0.2.2-rc.5; `undefined` on 0.3.0, where
+   * `modelController.catalog()` answers it instead.
+   */
   modelCatalog?(): Promise<unknown>
   /** Switch one session's model and reasoning effort together. */
   selectModel?(request: unknown): Promise<unknown>
@@ -1067,12 +1077,33 @@ class CordisHarness implements QuorfloatHarness {
   }
 
   /**
+   * Locate the process-wide model catalog reader for this build.
+   *
+   * 0.2.2-rc.5 exposes it as `sessionController.modelCatalog()`; 0.3.0 removed
+   * that method and moved the catalog to the `modelController` service
+   * (`modelController.catalog()`, the host owner behind
+   * `remote.models.catalog`). The legacy method is preferred so a build that
+   * still has it keeps its answer; otherwise the 0.3.0 service is used.
+   *
+   * @returns the reader, or `undefined` when neither source exists.
+   */
+  #modelCatalogReader(): (() => Promise<unknown>) | undefined {
+    const legacy = this.#controller.modelCatalog
+    if (typeof legacy === 'function') return () => legacy.call(this.#controller)
+    const models = this.#get('modelController') as ModelControllerLike | undefined
+    return models !== undefined && typeof models.catalog === 'function'
+      ? () => models.catalog()
+      : undefined
+  }
+
+  /**
    * The model catalog as picker groups.
    *
    * @returns the groups, or an empty list when this build has no catalog.
    */
   async #modelGroups(): Promise<ModelGroupView[]> {
-    if (this.#controller.modelCatalog === undefined) {
+    const readCatalog = this.#modelCatalogReader()
+    if (readCatalog === undefined) {
       // Said out loud: "the model menu is empty" has two very different causes — a build without the
       // method, and a build whose providers all failed — and they are indistinguishable from the
       // panel alone.
@@ -1080,7 +1111,7 @@ class CordisHarness implements QuorfloatHarness {
       return []
     }
     try {
-      const catalog = await this.#controller.modelCatalog()
+      const catalog = await readCatalog()
       const groups = readModelGroups(catalog)
       if (groups.length === 0) {
         // The upstream answer also carries *why* each provider could not be listed (a missing key, an

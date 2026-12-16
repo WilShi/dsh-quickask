@@ -11,6 +11,7 @@
 
 | 版本 | 时间 | 主题 |
 |---|---|---|
+| 0.3.0 | 2026-12-16 | DSH 0.3.0-rc.2 compatibility: settings.section entry and modelController catalog |
 | 0.1.10 | 2026-11-06 | 会话列表事件化、归档对齐与 30 秒对账 |
 | 0.1.9 | 2026-10-22 | 诊断日志可读性、托盘重置窗口位置 |
 | 0.1.8 | 2026-10-19 | 宿主版本范围、窗口拖动区守卫、开发脚本清理 |
@@ -25,6 +26,15 @@
 | pre-0.1.0 | 2026-10-07 – 10-11 | 宿主/侧车/协议、审批与追问、Tauri + React 迁移、托盘、pin |
 
 > 0.1.3 之前没有发布到 npm，也没有 GitHub Release；这些版本只作为本地/离线构建记录。
+
+## 0.3.0（2026-12-16）
+
+### DSH 0.3.0-rc.2 兼容
+- 设置入口从 0.3.0 已删除的 `settings.plugins.tab` 迁到两版共有的 `settings.section`：入口为
+  “设置 → @wilshi/dsh-quickask”；0.3.0 的插件包详情页也会显示同一设置页。0.2.2 的页面内容不变。
+- 模型目录支持两代宿主：0.3.0 读 `modelController.catalog()`（`remote.models.catalog` 的宿主 owner），
+  0.2.2 仍优先用 `sessionController.modelCatalog()`；模型选择不再为空。
+- 兼容 DSH 0.2.2-rc.5 与 0.3.0-rc.2；`engines.dsh` 仍不设上限。
 
 ## 0.1.10（2026-11-06）
 

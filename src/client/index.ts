@@ -1,9 +1,8 @@
 /**
  * Browser half: report whether the user is looking at the Harness window, and
  * put the sidecar's state — with the one control that starts or stops it — on
- * both surfaces that can show it: a page of this plugin's own inside Settings →
- * Built-in plugins, and the two contribution slots the sidebar 插件 page
- * declares on every detail view.
+ * both surfaces that can show it: a settings page of this plugin's own, and the
+ * two contribution slots the sidebar 插件 page declares on every detail view.
  *
  * Why the presence report exists at all: the approval authority needs to know
  * which surface the user is looking at, and that fact lives only here. The
@@ -30,17 +29,17 @@
  * artifact's module namespace, which is the same surface the loader reads
  * `inject` and `apply` from.
  *
- * Where the page lives: two places, and each covers a case the other cannot.
- * The Settings section that hosts `settings.plugins.tab` renders one panel per
- * registration, keyed by the registration's own `id` (`{ only: … }` in
- * `packages/client/ui-settings-plugins/src/client/PluginsSettingsSection.tsx`),
- * so a fresh id puts this half beside the shipped inventory tab with no
- * cooperation from anything else. That tab is the fallback for every
- * composition the detail slots cannot serve — a plugin injected as a profile
- * patch row, a dev install, or a detail entry that fails to render — and it is
- * the one surface with room for the state and the control side by side: one row
- * with the indicator at its start and the action at its end, and the
- * supervisor's reason on the indicator's tooltip.
+ * Where the page lives: a `settings.section` entry of its own. That list slot
+ * exists in both DSH 0.2.2-rc.5 and 0.3.0-rc.2; 0.3.0 removed the old
+ * `settings.plugins.tab` slot this half used to register into, so the same
+ * section now covers both versions. In 0.3.0 the Plugins page also shows this
+ * page on the bundle whose module registered it, because this bundle
+ * registers no `plugins.bundle.config` of its own. The section is the fallback
+ * for every composition the detail slots cannot serve — a plugin injected as a
+ * profile patch row, a dev install, or a detail entry that fails to render —
+ * and it is the one surface with room for the state and the control side by
+ * side: one row with the indicator at its start and the action at its end, and
+ * the supervisor's reason on the indicator's tooltip.
  *
  * The sidebar 插件 page (`ui-plugin-manager`) declares `plugins.detail.badge`
  * and `plugins.detail.actions` on every detail view and renders each entry with
@@ -84,26 +83,28 @@ interface SlotEntryOptions {
   readonly order?: number
   /**
    * Display text where the owner projects one — the section renders it as the
-   * tab's text. A thunk is re-read on every projection, which is how the label
+   * section label. A thunk is re-read on every projection, which is how the label
    * follows the active language without re-registering.
    */
   readonly label?: () => string
   readonly locale?: string
 }
 
-/** What `settings.plugins.tab` hands each entry: its locale seat, and no owner props. */
-interface TabProps {
+/**
+ * What a settings section hands its entry: its locale seat (and, from the
+ * shell, the standard props and `close`, which this half does not read).
+ */
+interface SectionProps {
   /**
    * The `t` seat of the namespace the entry declared.
    *
-   * The section supplies no owner props of its own — a tab owns its whole
-   * panel — so this seat is the only prop this half reads.
+   * The section owns its whole panel, so this is the only prop this half reads.
    */
   readonly t: Translate
 }
 
-/** One component registered into the tab slot. */
-type SlotComponent = (props: TabProps) => unknown
+/** One component registered into the settings section slot. */
+type SlotComponent = (props: SectionProps) => unknown
 
 /**
  * One row as a detail subject lists it.
@@ -181,9 +182,9 @@ interface LocaleService {
   /**
    * Bind one namespace to a translate function that follows the active language.
    *
-   * Needed for the tab's `label`, which the section reads through a thunk on
+   * Needed for the section's `label`, which the shell reads through a thunk on
    * every projection: binding once and calling the thunk per read is what makes
-   * the tab text follow a language switch with no re-registration.
+   * the label follow a language switch with no re-registration.
    */
   bind(namespace: string): Translate
 }
@@ -282,15 +283,19 @@ const DIAGNOSTICS_ENDPOINT = 'quorfloat/diagnostics'
 const LOCALE_NS = 'quorfloat.sidecar'
 
 /**
- * Slot key carrying one page inside the Built-in plugins settings section.
+ * Slot key carrying one page inside Settings.
  *
- * Declared by `ui-settings-plugins` as a root-scoped list slot whose entries
- * become ordered tabs, and rendered one panel at a time with `{ only: id }` —
- * the `id` of the registration, which is why a fresh one is enough.
+ * `ui-settings-general` declares it as a root-scoped list slot in both DSH
+ * 0.2.2-rc.5 and 0.3.0-rc.2 (the shell lists every entry in its navigation
+ * and renders one page at a time with `{ only: id }`). DSH 0.3.0 removed the
+ * old `settings.plugins.tab` slot, so this section is the one settings
+ * surface both versions share. In 0.3.0 the Plugins page also shows the
+ * section on the bundle whose module registered it
+ * (`ui-plugin-manager`'s config ledger).
  */
-const TAB_SLOT = 'settings.plugins.tab'
+const SECTION_SLOT = 'settings.section'
 
-/** This half's entry id inside that slot, and the key the section filters by. */
+/** This half's entry id inside that slot, and the key the shell filters by. */
 const ENTRY_ID = 'quorfloat'
 
 /**
@@ -369,14 +374,13 @@ function stringField(value: unknown, field: string): string | undefined {
 }
 
 /**
- * Where the tab sits among the section's tabs.
+ * Where this section sits among Settings' navigation rows.
  *
- * After the shipped read-only inventory (`ui-settings-plugin-inventory`
- * registers `all` at order 10): the section opens on its lowest-ordered tab, and
- * this plugin should not take over the default view of a shared settings page.
- * The tab is visible chrome, one click from the list the user already knows.
+ * After every shipped section: the highest built-in order is 25
+ * (`remote-connection`), and 0.2.2-rc.5 has the same or lower ones. A newer
+ * section therefore never takes over the default view of a shared page.
  */
-const ENTRY_ORDER = 20
+const ENTRY_ORDER = 100
 
 /**
  * Delay before a focus or visibility change is reported.
@@ -715,8 +719,8 @@ function useSidecarStatus(sidecar: SidecarFace): [SidecarStatus | null, (next: S
  * The sidecar's state plus the one transition a control offers.
  *
  * The state, the offered direction, and the in-flight guard are one decision,
- * shared by every surface that draws the control — the tab's page-sized button
- * and the sidebar detail page's compact one — so the two can never disagree
+ * shared by every surface that draws the control — the settings page's
+ * page-sized button and the sidebar detail page's compact one — so the two can never disagree
  * about what a click does or about whether a second one may stack on the first.
  *
  * @param sidecar - the gateway calls.
@@ -801,7 +805,7 @@ function statusText(description: StatusDescription, t: Translate): string {
 }
 
 /**
- * The tab body's one row: indicator at the start, action at the end.
+ * The section body's one row: indicator at the start, action at the end.
  *
  * DSH lays a settings row out this way itself — `ui-settings-session-log`'s
  * upload row is `justify-content: space-between; align-items: center; gap: 24px`
@@ -817,11 +821,19 @@ const TAB_ROW_STYLE = {
   gap: '24px',
 } as const
 
-/** The tab body: the status/action row, then an optional export result line. */
+/** The section body: its heading, the status/action row, then an optional export result line. */
 const TAB_BODY_STYLE = {
   display: 'flex',
   flexDirection: 'column',
   gap: '8px',
+} as const
+
+/** The section heading; matches the built-in settings pages' h2 scale. */
+const SECTION_HEADING_STYLE = {
+  margin: 0,
+  fontSize: '16px',
+  lineHeight: '24px',
+  fontWeight: 500,
 } as const
 
 /** The trailing controls: export and start/stop share one aligned group. */
@@ -832,7 +844,7 @@ const TAB_ACTIONS_STYLE = {
   flex: 'none',
 } as const
 
-/** The export result: a path can be long, so it wraps instead of widening the tab. */
+/** The export result: a path can be long, so it wraps instead of widening the page. */
 const TAB_MESSAGE_STYLE = {
   opacity: 0.75,
   fontSize: '12px',
@@ -840,12 +852,11 @@ const TAB_MESSAGE_STYLE = {
 } as const
 
 /**
- * Build the tab entry: this plugin's page inside Settings → Built-in plugins.
+ * Build the settings section entry: this plugin's page inside Settings (and, in
+ * DSH 0.3.0, on its bundle's Plugins page).
  *
- * The returned component is the body, and it is mounted only when the section
- * mounts this tab — on its first selection, and kept mounted after that so the
- * number the user is reading does not blink out of existence when they glance at
- * the inventory.
+ * The returned component is the body, and it is mounted only when the settings
+ * shell shows this section.
  *
  * The top row is the state indicator at the start and the controls at the end.
  * Export is always offered, even when nothing is running: a snapshot of the
@@ -856,8 +867,8 @@ const TAB_MESSAGE_STYLE = {
  * @param sidecar - the gateway calls.
  * @returns the slot component.
  */
-function createSidecarTab(sidecar: SidecarFace): SlotComponent {
-  return function SidecarTab({ t }: TabProps): unknown {
+function createSidecarSection(sidecar: SidecarFace): SlotComponent {
+  return function SidecarSection({ t }: SectionProps): unknown {
     const { status, action, pending, onClick } = useSidecarControl(sidecar)
     const diagnostics = useDiagnosticsExport(sidecar)
     const description = describeStatus(status)
@@ -894,6 +905,7 @@ function createSidecarTab(sidecar: SidecarFace): SlotComponent {
         ? t('exportFailed')
         : null
     const children: unknown[] = [
+      h('h2', { style: SECTION_HEADING_STYLE }, t('tab')),
       h(
         'div',
         { style: TAB_ROW_STYLE },
@@ -920,11 +932,11 @@ function createSidecarTab(sidecar: SidecarFace): SlotComponent {
  * quietly polling on someone else's page — and a page that moves from a foreign
  * subject to ours mounts the body fresh rather than changing its hook count.
  *
- * The body is the tab's own indicator: the same tag, the same words, the same
+ * The body is the section's own indicator: the same tag, the same words, the same
  * tone, and the supervisor's reason on its tooltip. It is the tag alone because
  * a row of tags beside a title is chrome, not a page: the sidebar page already
  * shows the bundle, its version, and the row that opens this plugin's settings
- * tab one click away.
+ * page one click away.
  *
  * @param sidecar - the gateway calls.
  * @returns the detail-slot component.
@@ -948,11 +960,11 @@ function createSidecarBadge(sidecar: SidecarFace): DetailComponent {
  * Build the detail action: the one start/stop control at a detail page's head.
  *
  * Same gate, same body shape as the badge, and the same control decision as the
- * tab — only the form is smaller, because this control stands in the page's own
- * chrome beside DSH's switch and uninstall rather than on a page of its own.
+ * section — only the form is smaller, because this control stands in the page's
+ * own chrome beside DSH's switch and uninstall rather than on a page of its own.
  * `start` still leads as the primary direction: that is the direction this
  * plugin's state is here to offer. While no snapshot has been read the entry
- * draws nothing, exactly as the tab offers no action from an unread state.
+ * draws nothing, exactly as the section offers no action from an unread state.
  *
  * @param sidecar - the gateway calls.
  * @returns the detail-slot component.
@@ -1121,28 +1133,32 @@ export function apply(ctx: ClientContext): void {
       () => scope.locale.register(LOCALE_NS, { en, zh }),
       'quorfloat/client: dictionaries',
     )
-    // Bound once and called per projection: the section reads `label` through a
-    // thunk on every projection and re-projects on a locale revision, so the tab
-    // text follows a language switch without re-registering anything.
+    // Bound once and called per projection: the shell reads `label` through a
+    // thunk on every projection and re-projects on a locale revision, so the
+    // section label follows a language switch without re-registering anything.
     const t = scope.locale.bind(LOCALE_NS)
+    // One `settings.section` entry is the page in Settings → <package name>
+    // on both versions, and (in 0.3.0) the bundle's Plugins page shows it too,
+    // because ui-plugin-manager attributes an entry to the module that
+    // registered it and this bundle registers no plugins.bundle.config.
     scope.effect(
-      () => scope.slots.inject(TAB_SLOT, () => scope.slots.register(
+      () => scope.slots.inject(SECTION_SLOT, () => scope.slots.register(
         {
-          name: TAB_SLOT,
+          name: SECTION_SLOT,
           id: ENTRY_ID,
           order: ENTRY_ORDER,
           label: () => t('tab'),
           locale: LOCALE_NS,
         },
-        createSidecarTab(sidecar),
+        createSidecarSection(sidecar),
       )),
-      'quorfloat/client: sidecar tab',
+      'quorfloat/client: sidecar settings section',
     )
     // The sidebar 插件 page's two detail slots. Each is injected separately
     // because each is declared by the page's own `main` factory and may appear
     // (or not) independently; `label` is the entry's display text where the
-    // owner projects one, and here that is the same words as the tab's — these
-    // slots never project it, so nothing new needed naming.
+    // owner projects one, and here that is the same words as the section
+    // label's — these slots never project it, so nothing new needed naming.
     scope.effect(
       () => scope.slots.inject(BADGE_SLOT, () => scope.slots.register(
         {
@@ -1172,7 +1188,7 @@ export function apply(ctx: ClientContext): void {
   })
 }
 
-/** Every word the page half renders: one per `StatusKey`, the verbs, the export copy, and the tab. */
+/** Every word the page half renders: one per `StatusKey`, the verbs, the export copy, and the section label. */
 type MessageKey =
   | StatusKey
   | 'start'

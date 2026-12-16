@@ -99,6 +99,48 @@ test('a missing default preset leaves the new-conversation permission absent', a
   assert.equal(options.permission, undefined)
 })
 
+test('a 0.3.0 build reads the model catalog from modelController.catalog', async () => {
+  // 0.3.0 removed sessionController.modelCatalog and moved the catalog to the
+  // models Remote namespace's host owner. The picker must no longer come up
+  // empty there.
+  const { createHarnessFromContext } = await loadModule('harness/adapter.js')
+  const source = services()
+  delete source.sessionController.modelCatalog
+  let calls = 0
+  source.modelController = { catalog: async () => { calls += 1; return catalog() } }
+  const { harness } = createHarnessFromContext(name => source[name], { warn: () => {}, debug: () => {} })
+  const options = await harness.options()
+  assert.equal(calls, 1, 'the 0.3 modelController is the catalog source')
+  assert.equal(options.groups[0].provider, 'ark')
+  assert.equal(options.groups[0].models[0].name, 'Kimi K3.1 Pro')
+  assert.deepEqual(options.groups[0].models[0].efforts, [{ id: 'max', name: 'Max' }])
+})
+
+test('a 0.2.2 sessionController.modelCatalog stays the first choice when both exist', async () => {
+  const { createHarnessFromContext } = await loadModule('harness/adapter.js')
+  const source = services()
+  let legacyCalls = 0
+  source.sessionController.modelCatalog = async () => { legacyCalls += 1; return catalog() }
+  let newCalls = 0
+  source.modelController = { catalog: async () => { newCalls += 1; return { groups: [] } } }
+  const { harness } = createHarnessFromContext(name => source[name], { warn: () => {}, debug: () => {} })
+  const options = await harness.options()
+  assert.equal(legacyCalls, 1)
+  assert.equal(newCalls, 0)
+  assert.equal(options.groups[0].models[0].name, 'Kimi K3.1 Pro')
+})
+
+test('a build with neither catalog source still answers an empty model list', async () => {
+  const { createHarnessFromContext } = await loadModule('harness/adapter.js')
+  const source = services()
+  delete source.sessionController.modelCatalog
+  const warnings = []
+  const { harness } = createHarnessFromContext(name => source[name], { warn: message => warnings.push(message), debug: () => {} })
+  const options = await harness.options()
+  assert.deepEqual(options.groups, [])
+  assert.ok(warnings.includes('this Harness build has no model catalog method'))
+})
+
 test('an invalid default-model answer is not projected as a real selection', async () => {
   const { readDefaultSelection } = await loadModule('harness/adapter.js')
   assert.equal(readDefaultSelection(() => undefined), undefined)

@@ -1,6 +1,6 @@
 {
   "name": "@wilshi/dsh-quickask",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": false,
   "engines": {
     "dsh": ">=0.2.0-rc.2"

@@ -265,16 +265,18 @@ test('the artifact registers itself and exports the plugin contract', () => {
 })
 
 /**
- * The tab: the half's own page inside Settings → Built-in plugins.
+ * The settings page: the half's own section inside Settings, through the
+ * `settings.section` list slot both DSH 0.2.2-rc.5 and 0.3.0-rc.2 declare.
  *
- * The section renders one entry per registration, keyed by the registration's
- * own `id` (`{ only: row.id }` at
- * `ui-settings-plugins/…/PluginsSettingsSection.tsx`). It stays as the fallback
- * for a composition that has no 插件 page to show a detail entry on — a
- * patch-injected plugin never gets a subject there, and even an installed
+ * The shell renders one entry per registration, keyed by the registration's own
+ * `id` (`{ only: row.id }`). In 0.3.0 the Plugins page also shows the section
+ * on the bundle whose module registered it, because ui-plugin-manager's config
+ * ledger attributes `settings.section` entries by module. It stays as the
+ * fallback for a composition that has no 插件 page to show a detail entry on —
+ * a patch-injected plugin never gets a subject there, and even an installed
  * bundle can fail to render a contribution.
  */
-const TAB_SLOT = 'settings.plugins.tab'
+const SECTION_SLOT = 'settings.section'
 
 /**
  * The two slots the sidebar 插件 page declares on every detail view.
@@ -290,7 +292,7 @@ const ACTIONS_SLOT = 'plugins.detail.actions'
 /** Both detail slots, in registration order. */
 const DETAIL_SLOTS = [BADGE_SLOT, ACTIONS_SLOT]
 
-test('the page half registers nothing until its services exist, then the tab and the two detail entries', () => {
+test('the page half registers nothing until its services exist, then the settings section and the two detail entries', () => {
   const dom = fakeDom()
   const loaded = loadArtifact(dom)
   try {
@@ -302,13 +304,13 @@ test('the page half registers nothing until its services exist, then the tab and
     assert.equal(ctx.registered.length, 0, 'nothing is registered before those services appear')
 
     ctx.provideServices()
-    // The tab plus one entry per detail slot: a second tab would be a second
-    // section panel (the shipped inventory already owns `id: 'all'`), and the
-    // detail slots are separate cells, so the same entry id is not a collision.
-    assert.deepEqual(ctx.registered.map(entry => entry.options.name), [TAB_SLOT, ...DETAIL_SLOTS])
+    // The settings section plus one entry per detail slot: a second settings
+    // entry would be a duplicate page, and the detail slots are separate
+    // cells, so the same entry id is not a collision.
+    assert.deepEqual(ctx.registered.map(entry => entry.options.name), [SECTION_SLOT, ...DETAIL_SLOTS])
     const entry = ctx.registered[0]
-    assert.equal(entry.options.id, 'quorfloat', 'the id the section filters its panel by')
-    assert.equal(entry.options.order, 20, 'after the shipped inventory tab, which is order 10')
+    assert.equal(entry.options.id, 'quorfloat', 'the id the shell filters its page by')
+    assert.equal(entry.options.order, 100, 'after every shipped settings section')
     assert.equal(entry.options.locale, 'quorfloat.sidecar', 'the copy namespace the t seat resolves')
     assert.equal(typeof entry.component, 'function')
 
@@ -318,7 +320,7 @@ test('the page half registers nothing until its services exist, then the tab and
     assert.deepEqual(ctx.dictionaries.map(item => item.namespace), ['quorfloat.sidecar'])
     assert.deepEqual(Object.keys(ctx.dictionaries[0].dictionaries).sort(), ['en', 'zh'])
     const copy = ctx.dictionaries[0].dictionaries
-    assert.equal(typeof entry.options.label, 'function', 'the tab label follows the active locale')
+    assert.equal(typeof entry.options.label, 'function', 'the section label follows the active locale')
     // The label is the package name: it says which package the page configures,
     // and a package name is not translated, so both languages read the same.
     assert.equal(copy.zh.tab, PACKAGE_NAME, 'the Chinese label is the package name')

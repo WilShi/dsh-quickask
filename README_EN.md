@@ -95,6 +95,13 @@ Launch the desktop app, open “Plugins” in the left sidebar, and click “Add
 
 **Restart Harness itself after installing or updating the plugin.** Closing only the floating panel, closing the desktop window, or refreshing the WebUI page is insufficient to reload the host plugin.
 
+## Compatibility
+
+Supported and verified on DeepSeek Harness **0.2.2-rc.5** and **0.3.0-rc.2**.
+
+- The settings page is registered through the shared `settings.section` slot at Settings → @wilshi/dsh-quickask (as of 0.2.2 it is no longer a tab under Settings → Built-in plugins). On 0.3.0 the bundle's Plugins page shows the same settings page too.
+- On 0.3.0 the model catalog comes from the host's `modelController.catalog()`; 0.2.2 keeps using `sessionController.modelCatalog()`.
+
 ## Getting Started
 
 The default shortcut is **Alt + Space**, or **Option + Space** on macOS. Press it to open the panel, and press it again to hide it. You can also use the menu bar or system tray entry to show, hide, or reset the panel position.
@@ -111,7 +118,7 @@ Click the workspace or session name at the top to open its selector:
 
 Click the gear icon to adjust the theme, interface language, shortcut, and “Keep open when unfocused” setting. If the default shortcut conflicts with another application, open the panel from the menu bar or system tray and change it in Settings.
 
-In Harness, open “Settings → Built-in plugins → dsh-quickask” and click “Export diagnostics log”. The current state, recent host events, and sidecar stderr are written to `~/.dsh-quorfloat/logs/` on the DSH host, and the page shows the file path.
+In Harness, open “Settings → @wilshi/dsh-quickask” (on 0.3.0 the bundle's Plugins page also shows the same settings page) and click “Export diagnostics log”. The current state, recent host events, and sidecar stderr are written to `~/.dsh-quorfloat/logs/` on the DSH host, and the page shows the file path.
 
 ## Building from Source
 

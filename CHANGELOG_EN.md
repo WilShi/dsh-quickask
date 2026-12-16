@@ -13,6 +13,7 @@
 
 | Version | Date | Theme |
 |---|---|---|
+| 0.3.0 | 2026-12-16 | DSH 0.3.0-rc.2 compatibility: settings.section entry and modelController catalog |
 | 0.1.10 | 2026-11-06 | Event-driven session list, archived-conversation alignment, and 30-second reconcile |
 | 0.1.9 | 2026-10-22 | Diagnostics readability, tray window-position reset |
 | 0.1.8 | 2026-10-19 | Host version range, window drag-area guard, development script cleanup |
@@ -27,6 +28,16 @@
 | pre-0.1.0 | 2026-10-07 – 10-11 | Host/sidecar/protocol, approvals and questions, Tauri + React migration, tray, pin |
 
 > Versions before 0.1.3 were not published to npm and had no GitHub Release; they are local/offline build records.
+
+## 0.3.0 (2026-12-16)
+
+### DSH 0.3.0-rc.2 compatibility
+- The settings entry moves from the `settings.plugins.tab` slot removed in 0.3.0 to `settings.section`, which
+  both versions declare: Settings → @wilshi/dsh-quickask. On 0.3.0 the bundle's Plugins page shows the same
+  settings page too. The page content is unchanged on 0.2.2.
+- The model catalog supports both host generations: 0.3.0 reads `modelController.catalog()` (the host owner
+  behind `remote.models.catalog`), while 0.2.2 keeps preferring `sessionController.modelCatalog()`.
+- Compatible with DSH 0.2.2-rc.5 and 0.3.0-rc.2; `engines.dsh` keeps no upper bound.
 
 ## 0.1.10 (2026-11-06)
 

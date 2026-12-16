@@ -95,6 +95,13 @@ dsh web
 
 **安装或更新后需要重启 Harness 本体。** 仅关闭悬浮窗、关闭桌面窗口或刷新 WebUI 页面不足以重新加载宿主插件。
 
+## 兼容性
+
+支持并验证于 DeepSeek Harness **0.2.2-rc.5** 与 **0.3.0-rc.2**。
+
+- 设置页通过两版共有的 `settings.section` 注册，位于“设置 → @wilshi/dsh-quickask”（0.2.2 起不再位于“设置 → 内置插件”页签）；0.3.0 的插件包详情页也会显示同一设置页。
+- 0.3.0 的模型目录由宿主 `modelController.catalog()` 提供；0.2.2 继续使用 `sessionController.modelCatalog()`。
+
 ## 开始使用
 
 默认快捷键为 **Alt + Space**，macOS 上对应 **Option + Space**。按下后呼出面板，再次按下可收起；也可通过菜单栏或系统托盘入口显示、隐藏或重置窗口位置。
@@ -111,7 +118,7 @@ dsh web
 
 点击齿轮进入设置，可调整主题、界面语言、快捷键和“失焦时保持展开”。默认快捷键若与其他应用冲突，可从菜单栏或系统托盘打开面板后更换。
 
-在 Harness 的“设置 → 内置插件 → dsh-quickask”页可点击“导出诊断日志”，把当前状态、最近宿主事件和侧车 stderr 写入 DSH 主机上的 `~/.dsh-quorfloat/logs/`，页面会显示文件路径。
+在 Harness 的“设置 → @wilshi/dsh-quickask”页（0.3.0 的“插件”页中该包详情页也会显示同一设置页）可点击“导出诊断日志”，把当前状态、最近宿主事件和侧车 stderr 写入 DSH 主机上的 `~/.dsh-quorfloat/logs/`，页面会显示文件路径。
 
 ## 从源码构建
 
