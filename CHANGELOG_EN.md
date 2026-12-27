@@ -13,6 +13,7 @@
 
 | Version | Date | Theme |
 |---|---|---|
+| 0.4.0 | 2026-12-27 | DSH 0.4.0-rc.1 compatibility: workspace environments, session/events, colon service key |
 | 0.3.0 | 2026-12-16 | DSH 0.3.0-rc.2 compatibility: settings.section entry and modelController catalog |
 | 0.1.10 | 2026-11-06 | Event-driven session list, archived-conversation alignment, and 30-second reconcile |
 | 0.1.9 | 2026-10-22 | Diagnostics readability, tray window-position reset |
@@ -28,6 +29,20 @@
 | pre-0.1.0 | 2026-10-07 – 10-11 | Host/sidecar/protocol, approvals and questions, Tauri + React migration, tray, pin |
 
 > Versions before 0.1.3 were not published to npm and had no GitHub Release; they are local/offline build records.
+
+## 0.4.0 (2026-12-27)
+
+### DSH 0.4.0-rc.1 compatibility
+- A workspace's directory now comes from its 0.4 default environment:
+  `workspaceRegistry.environments.mainDirectory(defaultEnvironmentId)`. The old entity `path` and the
+  `workspace/follow` path are still honoured as fallbacks; the 0.4 workspace list no longer loses its directory.
+- Session history is read through `sessionController.events()` (0.4 removed `session/page`); 0.3 and earlier
+  keep the `page()` fallback.
+- Cordis 0.4 normalizes dots in service keys to colons: the navigation gateway key becomes
+  `quorfloat:navigation`, without which every `quorfloat/*` endpoint failed with `gateway/binding-invalid`.
+  The new `workspace/follow` `replace` is handled as a baseline; environment increments are ignored.
+- CI contract dependencies move to `@deepseek-ai/dsh-api-session-controller@0.4.0-rc.1`,
+  `@deepseek-ai/dsh-typert-protocol@0.4.0-rc.1`, and Cordis 4.3.0.
 
 ## 0.3.0 (2026-12-16)
 

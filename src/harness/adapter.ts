@@ -483,7 +483,14 @@ interface SessionControllerLike {
   create(request: unknown): Promise<{ sessionId?: unknown }>
   prompt(request: unknown, signal: AbortSignal): Promise<unknown>
   cancel(request: unknown): unknown
-  page(request: unknown, signal: AbortSignal): Promise<{ records?: readonly unknown[]; hasMore?: unknown }>
+  /**
+   * DSH 0.4: the history read, renamed from `page` when the deprecated
+   * `session/page` endpoint went away (`session/events`). Same request shape;
+   * the answer additionally carries its inclusive `cursor`.
+   */
+  events?(request: unknown, signal: AbortSignal): Promise<{ records?: readonly unknown[]; hasMore?: unknown; cursor?: unknown }>
+  /** DSH 0.3 and earlier: the same history read before the endpoint was renamed. */
+  page?(request: unknown, signal: AbortSignal): Promise<{ records?: readonly unknown[]; hasMore?: unknown }>
   follow(request: unknown, signal: AbortSignal): AsyncIterable<Record<string, unknown>>
 }
 
@@ -515,11 +522,27 @@ interface AgentDefaultModelLike {
 interface WorkspaceRegistryLike {
   list(): readonly WorkspaceEntityLike[]
   get(id: string): WorkspaceEntityLike | undefined
+  /**
+   * DSH 0.4: the registry's environment store. A workspace no longer names its
+   * directory; `mainDirectory(workspace.defaultEnvironmentId)` is the main
+   * directory of the workspace's default environment. 0.3 and earlier have no
+   * such store and their entities still carry `path` directly.
+   */
+  readonly environments?: WorkspaceEnvironmentsLike
+}
+
+/** Structural view of the 0.4 workspace environment store. */
+interface WorkspaceEnvironmentsLike {
+  /** Main directory of the environment: the directory a new Session starts in. */
+  mainDirectory(id: string): string
 }
 
 interface WorkspaceEntityLike {
   readonly id: string
-  readonly path: string
+  /** 0.3 and earlier: the workspace's directory. 0.4 moved it to the default environment. */
+  readonly path?: string
+  /** 0.4: identity of the workspace's default environment. */
+  readonly defaultEnvironmentId?: string
   readonly title: string
   /** The registry's membership account, when this build's entity carries one. */
   readonly sessionIds?: readonly unknown[]
@@ -582,16 +605,18 @@ export function readSessionIds(value: unknown): readonly string[] {
  * yields a usable workspace rather than a throw.
  *
  * @param value - a registry entity or a stream workspace.
+ * @param mainDirectory - the directory resolved from a 0.4 environment store,
+ *   when the caller has one; otherwise the record's own `path` is used.
  * @returns the detached view, or `undefined` when there is no usable identity.
  */
-export function projectWorkspace(value: unknown): WorkspaceView | undefined {
+export function projectWorkspace(value: unknown, mainDirectory?: string): WorkspaceView | undefined {
   if (typeof value !== 'object' || value === null) return undefined
   const record = value as Record<string, unknown>
   const id = record['workspaceId'] ?? record['id']
   if (typeof id !== 'string' || id === '') return undefined
   return {
     workspaceId: id,
-    path: typeof record['path'] === 'string' ? record['path'] : '',
+    path: mainDirectory ?? (typeof record['path'] === 'string' ? record['path'] : ''),
     title: typeof record['title'] === 'string' ? record['title'] : '',
     sessionIds: readSessionIds(record['sessionIds']),
     createdAt: readEpochMs(record['createdAt']),
@@ -760,11 +785,47 @@ class CordisHarness implements QuorfloatHarness {
     return { adapter: 'cordis', workspaceSource: this.#registry === undefined ? 'controller' : 'registry', counters: { ...this.#counters } }
   }
 
+  /**
+   * Project one workspace value, resolving its directory through the 0.4 environment store.
+   *
+   * DSH 0.4 removed `Workspace.path` from registry entities: a workspace owns a
+   * default environment instead, and its main directory is
+   * `workspaceRegistry.environments.mainDirectory(defaultEnvironmentId)`. The
+   * `workspace/follow` values (and pre-0.4 registry entities) still carry
+   * `path`, which is the same directory and is used directly.
+   *
+   * A failed lookup must not drop the workspace from the list: its name and
+   * membership stay usable without the directory, so the failure is logged and
+   * the view is projected with an empty path.
+   */
+  #projectWorkspace(value: unknown): WorkspaceView | undefined {
+    if (typeof value !== 'object' || value === null) return undefined
+    const record = value as Record<string, unknown>
+    if (typeof record['path'] === 'string') return projectWorkspace(value)
+    const environmentId = record['defaultEnvironmentId']
+    const environments = this.#registry?.environments
+    if (typeof environmentId !== 'string' || environmentId === '' || environments === undefined) {
+      return projectWorkspace(value)
+    }
+    try {
+      // Do not spread the entity: a 0.4 WorkspaceEntity keeps title, sessionIds
+      // and createdAt on prototype getters, and spreading would read only its
+      // own enumerable fields (id) and silently lose the rest.
+      return projectWorkspace(value, environments.mainDirectory(environmentId))
+    } catch (error) {
+      this.#log.warn('could not read a workspace main directory', { environmentId, error: String(error) })
+      return projectWorkspace(value)
+    }
+  }
+
   /** {@inheritDoc QuorfloatHarness.listWorkspaces} */
   listWorkspaces(): readonly WorkspaceView[] {
     if (this.#registry === undefined) return []
     try {
-      return projectWorkspaces(this.#registry.list())
+      return this.#registry.list().flatMap(entity => {
+        const view = this.#projectWorkspace(entity)
+        return view === undefined ? [] : [view]
+      })
     } catch (error) {
       this.#log.warn('workspace listing failed', error)
       return []
@@ -783,7 +844,9 @@ class CordisHarness implements QuorfloatHarness {
       // "Ineligible" and "no such method" are both an empty list rather than a failure to
       // propagate: the caller's answer to either is the same — ask the user to make one in the
       // Harness — and a rejected promise would only turn that into a missing prompt.
-      return workspace === undefined ? [] : projectWorkspaces([workspace])
+      if (workspace === undefined) return []
+      const view = this.#projectWorkspace(workspace)
+      return view === undefined ? [] : [view]
     } catch (error) {
       this.#log.warn('could not initialize a default workspace', error)
       return []
@@ -794,7 +857,7 @@ class CordisHarness implements QuorfloatHarness {
   workspace(workspaceId: string): WorkspaceView | undefined {
     if (this.#registry === undefined) return undefined
     const entity = this.#registry.get(workspaceId)
-    return entity === undefined ? undefined : projectWorkspace(entity)
+    return entity === undefined ? undefined : this.#projectWorkspace(entity)
   }
 
   /** {@inheritDoc QuorfloatHarness.createSession} */
@@ -931,11 +994,31 @@ class CordisHarness implements QuorfloatHarness {
       turnWindow: { ...PAGE_TURN_WINDOW },
     }
     if (beforeSeq !== undefined) request['beforeSeq'] = beforeSeq
-    const page = await this.#controller.page(request, signal)
+    const page = await this.#readHistoryPage(request, signal)
     const records = Array.isArray(page?.records) ? page.records : []
     return await this.#completeTurnPage(sessionId, throughSeq, {
       records, hasMore: page?.hasMore === true, cursor: oldestSeq(records),
     }, signal)
+  }
+
+  /**
+   * Read one upstream history page.
+   *
+   * DSH 0.3.0-rc.3 removed the deprecated `session/page` endpoint and renamed
+   * the in-process method to `events`; request and response are otherwise the
+   * same page shape. Prefer the new method when present and keep the old one
+   * for builds within this plugin's `engines.dsh` range.
+   */
+  async #readHistoryPage(
+    request: Record<string, unknown>,
+    signal: AbortSignal,
+  ): Promise<{ records?: readonly unknown[]; hasMore?: unknown }> {
+    const controller = this.#controller
+    const events = controller.events
+    if (typeof events === 'function') return await events.call(controller, request, signal)
+    const page = controller.page
+    if (typeof page === 'function') return await page.call(controller, request, signal)
+    throw new HarnessError('unavailable', 'this Harness build has no session history endpoint')
   }
 
   /** Extend a capped page's leading partial turn to its actual start, without skipping records. */
@@ -950,7 +1033,7 @@ class CordisHarness implements QuorfloatHarness {
     while (hasMore && records.length > 0 && recordEventType(records[0]) !== 'turn/start') {
       const beforeSeq = oldestSeq(records)
       if (beforeSeq === null) throw new HarnessError('protocol-violation', 'history page has no backwards cursor')
-      const older = await this.#controller.page({
+      const older = await this.#readHistoryPage({
         address: { kind: 'session', sessionId }, throughSeq, beforeSeq,
         maxMessages: PAGE_MAX_MESSAGES, turnWindow: { ...PAGE_TURN_WINDOW },
       }, signal)

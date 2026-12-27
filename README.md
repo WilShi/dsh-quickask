@@ -97,10 +97,12 @@ dsh web
 
 ## 兼容性
 
-支持并验证于 DeepSeek Harness **0.2.2-rc.5** 与 **0.3.0-rc.2**。
+支持并验证于 DeepSeek Harness **0.4.0-rc.1**，并保留 **0.2.2-rc.5** 与 **0.3.0-rc.2** 的兼容路径。
 
-- 设置页通过两版共有的 `settings.section` 注册，位于“设置 → @wilshi/dsh-quickask”（0.2.2 起不再位于“设置 → 内置插件”页签）；0.3.0 的插件包详情页也会显示同一设置页。
-- 0.3.0 的模型目录由宿主 `modelController.catalog()` 提供；0.2.2 继续使用 `sessionController.modelCatalog()`。
+- 设置页通过 `settings.section` 注册，位于“设置 → @wilshi/dsh-quickask”；插件包详情页也会显示同一设置页。
+- 模型目录：0.3 起由宿主 `modelController.catalog()` 提供；0.2.2 继续使用 `sessionController.modelCatalog()`。
+- 工作区目录：0.4 从默认环境读取（`workspaceRegistry.environments.mainDirectory`）；0.3 及更早回退到工作区的 `path`。
+- 会话历史：0.4 使用 `sessionController.events()`；0.3 及更早回退 `page()`。
 
 ## 开始使用
 
@@ -118,7 +120,7 @@ dsh web
 
 点击齿轮进入设置，可调整主题、界面语言、快捷键和“失焦时保持展开”。默认快捷键若与其他应用冲突，可从菜单栏或系统托盘打开面板后更换。
 
-在 Harness 的“设置 → @wilshi/dsh-quickask”页（0.3.0 的“插件”页中该包详情页也会显示同一设置页）可点击“导出诊断日志”，把当前状态、最近宿主事件和侧车 stderr 写入 DSH 主机上的 `~/.dsh-quorfloat/logs/`，页面会显示文件路径。
+在 Harness 的“设置 → @wilshi/dsh-quickask”页（插件包详情页也会显示同一设置页）可点击“导出诊断日志”，把当前状态、最近宿主事件和侧车 stderr 写入 DSH 主机上的 `~/.dsh-quorfloat/logs/`，页面会显示文件路径。
 
 ## 从源码构建
 

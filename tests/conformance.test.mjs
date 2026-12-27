@@ -121,10 +121,10 @@ async function buildAdapter(overrides = {}) {
       // Two committed events, so the cursor is 1.
       return { events: [{ seq: 0 }, { seq: 1 }] }
     },
-    async page(request, signal) {
-      calls.push({ method: 'session/page', request })
-      assert.ok(signal instanceof AbortSignal, 'page must pass an AbortSignal')
-      return { records: [{ type: 'event', event: { type: 'turn/start', seq: 1, time: 1, data: { turn: 1 } } }], hasMore: false }
+    async events(request, signal) {
+      calls.push({ method: 'session/events', request })
+      assert.ok(signal instanceof AbortSignal, 'events must pass an AbortSignal')
+      return { records: [{ type: 'event', event: { type: 'turn/start', seq: 1, time: 1, data: { turn: 1 } } }], hasMore: false, cursor: 1 }
     },
     follow(request, signal) {
       calls.push({ method: 'session/follow', request, signal })
@@ -161,7 +161,7 @@ async function buildAdapter(overrides = {}) {
 }
 
 test('the contract covers every method this plugin calls', { skip }, () => {
-  for (const method of ['session/create', 'session/list', 'session/page', 'session/prompt', 'session/cancel', 'session/follow']) {
+  for (const method of ['session/create', 'session/list', 'session/events', 'session/prompt', 'session/cancel', 'session/follow']) {
     const descriptor = invocation(method)
     assert.equal(descriptor.service, 'sessionController', `${method} belongs to the expected service`)
     assert.equal(descriptor.invocation.kind, 'direct', `${method} is callable in-process`)
@@ -217,7 +217,7 @@ test('the page request the adapter sends passes Harness validation', { skip }, a
   const { harness, calls } = await buildAdapter()
   const throughSeq = await harness.cursor('session-1')
   await harness.pageHistory('session-1', throughSeq, 42)
-  const call = calls.find(entry => entry.method === 'session/page')
+  const call = calls.find(entry => entry.method === 'session/events')
   // Each upstream read uses the Harness turn window; the adapter completes a turn
   // cut by the message cap before sending it through the plugin's transport.
   assert.deepEqual(call.request, {
@@ -229,7 +229,7 @@ test('the page request the adapter sends passes Harness validation', { skip }, a
     maxMessages: 200,
     turnWindow: { minMessages: 50, minTurns: 2 },
   })
-  const checked = checkParameter('session/page', call.request)
+  const checked = checkParameter('session/events', call.request)
   assert.ok(checked.ok, `Harness rejected the page request: ${JSON.stringify(checked.issues)}`)
 })
 
@@ -308,7 +308,7 @@ test('the responses the adapter assumes are the declared response shapes', { ski
     ['session/prompt', { accepted: true }],
     ['session/cancel', { accepted: true }],
     ['session/list', { items: [{ sessionId: 's1', agentAvailable: false, updatedAt: 1, running: false, blank: true }] }],
-    ['session/page', { records: [], hasMore: false }],
+    ['session/events', { records: [], hasMore: false, cursor: 0 }],
   ]
   for (const [method, value] of cases) {
     const checked = checkResult(method, value)

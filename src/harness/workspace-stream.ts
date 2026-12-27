@@ -102,7 +102,12 @@ export function projectWorkspaceFrame(frame: unknown): WorkspaceChangeFrame | un
   if (typeof frame !== 'object' || frame === null) return undefined
   const record = frame as Record<string, unknown>
   switch (record['type']) {
-    case 'baseline': {
+    case 'baseline':
+    case 'replace': {
+      // DSH 0.4 adds a `replace` increment: a complete state that supersedes the
+      // list this generation delivered (sent when access filtering withdraws a
+      // Workspace). It has the baseline's shape and the same meaning for us — a
+      // complete list — so it is forwarded as one.
       const value = record['value']
       if (typeof value !== 'object' || value === null) return undefined
       const baseline = value as Record<string, unknown>
@@ -136,6 +141,23 @@ export function projectWorkspaceFrame(frame: unknown): WorkspaceChangeFrame | un
     default:
       return undefined
   }
+}
+
+/**
+ * DSH 0.4's two environment increments, which this plugin receives but does not draw.
+ *
+ * The default environment's main directory is part of every `WorkspaceView` already
+ * (the feed sends an `upsert`, or a complete `replace`, after the environment
+ * change), so the workspace list this plugin owns is kept correct without consuming
+ * these frames. Naming them lets the stream loop ignore them quietly rather than
+ * report a frame it does not recognise.
+ *
+ * @param frame - one frame from the upstream workspace follow stream.
+ */
+export function isIgnoredWorkspaceFrame(frame: unknown): boolean {
+  if (typeof frame !== 'object' || frame === null) return false
+  const type = (frame as Record<string, unknown>)['type']
+  return type === 'environment' || type === 'environmentRemoved'
 }
 
 /**
@@ -190,7 +212,9 @@ export function startWorkspaceStream(deps: WorkspaceStreamDeps): WorkspaceStream
         if (abort.signal.aborted) break
         const projected = projectWorkspaceFrame(frame)
         if (projected === undefined) {
-          deps.log.debug('ignored a workspace frame this build does not recognise', frame)
+          if (!isIgnoredWorkspaceFrame(frame)) {
+            deps.log.debug('ignored a workspace frame this build does not recognise', frame)
+          }
           continue
         }
         try {

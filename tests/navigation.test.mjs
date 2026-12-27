@@ -49,3 +49,19 @@ test('the browser applies open for a session and clear for an empty navigation',
   applyNavigation(uiWorkspace, { sessionId: null, workspaceId: 'workspace-1' })
   assert.deepEqual(calls, [['open', 'session-1'], ['start', 'workspace-1']])
 })
+
+test('the navigation gateway registers under the 0.4 colon service key', async () => {
+  // 0.4 normalizes a dotted Cordis service key (`quorfloat.navigation` ->
+  // `quorfloat:navigation`) and then rejects the typertRemote binding, because
+  // the binding still spells the old key. The colon key is the same string in
+  // 0.3, which has no normalization, so it is the one spelling for both.
+  const { registerNavigationGateway } = await loadModule('host/navigation.js')
+  const provided = []
+  const ctx = { reflect: { provide(name, value) { provided.push({ name, value }); return () => {} } } }
+  registerNavigationGateway({ ctx })
+  assert.equal(provided.length, 1)
+  assert.equal(provided[0].name, 'quorfloat:navigation')
+  assert.equal(provided[0].value.typertRemote.serviceKey, 'quorfloat:navigation')
+  assert.equal(provided[0].value.typertRemote.namespace, 'quorfloat')
+  assert.equal(provided[0].name.includes('.'), false, 'no dotted service key survives to 0.4 normalization')
+})

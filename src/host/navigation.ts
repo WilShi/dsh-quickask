@@ -45,7 +45,13 @@ export function resetNavigation(): void {
 export function registerNavigationGateway({ ctx }: { ctx: PluginContext }): () => void {
   return registerRemoteService({
     ctx,
-    serviceKey: 'quorfloat.navigation',
+    // DSH 0.4 normalizes dots in Cordis service keys to colons
+    // (`quorfloat.navigation` becomes `quorfloat:navigation`) and the gateway
+    // then validates `typertRemote.serviceKey` against the stored key. A dotted
+    // key made every `quorfloat/*` endpoint fail with `gateway/binding-invalid`
+    // on 0.4 (the gateway scans every service in the namespace first). Colon is
+    // also a valid key on 0.3, so one spelling works on both.
+    serviceKey: 'quorfloat:navigation',
     namespace: 'quorfloat',
     methods: [
       { method: 'navigationPending', implementation: async () => pendingNavigation() },

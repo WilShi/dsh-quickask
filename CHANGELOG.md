@@ -11,6 +11,7 @@
 
 | 版本 | 时间 | 主题 |
 |---|---|---|
+| 0.4.0 | 2026-12-27 | DSH 0.4.0-rc.1 compatibility: workspace environments, session/events, colon service key |
 | 0.3.0 | 2026-12-16 | DSH 0.3.0-rc.2 compatibility: settings.section entry and modelController catalog |
 | 0.1.10 | 2026-11-06 | 会话列表事件化、归档对齐与 30 秒对账 |
 | 0.1.9 | 2026-10-22 | 诊断日志可读性、托盘重置窗口位置 |
@@ -26,6 +27,17 @@
 | pre-0.1.0 | 2026-10-07 – 10-11 | 宿主/侧车/协议、审批与追问、Tauri + React 迁移、托盘、pin |
 
 > 0.1.3 之前没有发布到 npm，也没有 GitHub Release；这些版本只作为本地/离线构建记录。
+
+## 0.4.0（2026-12-27）
+
+### DSH 0.4.0-rc.1 兼容
+- 工作区目录改按 0.4 的默认环境读取：`workspaceRegistry.environments.mainDirectory(defaultEnvironmentId)`；
+  旧实体的 `path` 与 `workspace/follow` 的 path 仍作回退。0.4 下工作区列表不再缺目录。
+- 会话历史改用 `sessionController.events()`（`session/page` 在 0.4 已移除）；0.3 及更早仍走 `page()`。
+- Cordis 0.4 把服务键的 `.` 规范成 `:`：导航网关改为 `quorfloat:navigation`，否则 `quorfloat/*` 端点
+  全部 `gateway/binding-invalid`。`workspace/follow` 新增的 `replace` 按 baseline 处理，环境增量忽略。
+- CI 的 contract 依赖升至 `@deepseek-ai/dsh-api-session-controller@0.4.0-rc.1`、
+  `@deepseek-ai/dsh-typert-protocol@0.4.0-rc.1`，Cordis 升至 4.3.0。
 
 ## 0.3.0（2026-12-16）
 
